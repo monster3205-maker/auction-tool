@@ -1246,6 +1246,7 @@ function openFbModal(){
 }
 function closeFbModal(){ document.getElementById('fbOverlay').classList.remove('show'); }
 
+let fbMigrated=false;
 function startListen(){
   if(fbUnsub){fbUnsub();fbUnsub=null;}
   setSyncUI('connecting','동기화 중…');
@@ -1257,6 +1258,16 @@ function startListen(){
         return {...r, files:local?.files||r.files||[], links:r.links||{auction:'',map:'',trade:'',naver:'',hogaeng:''}};
       });
       localStorage.setItem('auc3',JSON.stringify(items));
+    } else if(!fbMigrated){
+      // Firebase가 비어있고 로컬에 데이터가 있으면 Firebase로 업로드
+      fbMigrated=true;
+      const localItems=JSON.parse(localStorage.getItem('auc3')||'[]');
+      const sampleIds=[1,2]; // 샘플 데이터 ID 제외
+      const toUpload=localItems.filter(it=>!sampleIds.includes(it.id));
+      if(toUpload.length>0){
+        showToast('데이터를 동기화 중…');
+        toUpload.forEach(item=>fbSave(item));
+      }
     }
     setSyncUI('connected','동기화됨');
     render();
