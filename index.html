@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>경매분석 모음툴</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<style>
+:root {
+  --bg: #F2F2F7;
+  --surface: #FFFFFF;
+  --surface2: #F2F2F7;
+  --border: rgba(0,0,0,0.09);
+  --accent: #0071E3;
+  --accent-light: rgba(0,113,227,0.08);
+  --green: #34C759;
+  --green-light: rgba(52,199,89,0.1);
+  --red: #FF3B30;
+  --red-light: rgba(255,59,48,0.1);
+  --orange: #FF9500;
+  --orange-light: rgba(255,149,0,0.1);
+  --purple: #AF52DE;
+  --text: #1D1D1F;
+  --text2: #6E6E73;
+  --text3: #AEAEB2;
+  --kakao: #FEE500;
+  --kakao-text: #191919;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: -apple-system, 'Noto Sans KR', sans-serif; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+/* ── Header ── */
+header {
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 28px;
+  height: 60px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+}
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.4px; color: var(--text); }
+.logo-icon { width: 30px; height: 30px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+.header-actions { display: flex; gap: 8px; align-items: center; }
+.btn { border: none; cursor: pointer; font-family: -apple-system, 'Noto Sans KR', sans-serif; font-weight: 600; transition: all .15s; border-radius: 20px; }
+.btn-primary { background: var(--accent); color: #fff; padding: 8px 18px; font-size: 14px; }
+.btn-primary:hover { background: #0077ED; transform: scale(1.02); }
+.btn-ghost { background: var(--surface2); color: var(--text2); padding: 8px 14px; font-size: 13px; border: 1px solid var(--border); }
+.btn-ghost:hover { background: #E8E8ED; }
+.btn-green { background: var(--green); color: #fff; padding: 8px 16px; font-size: 13px; }
+.btn-green:hover { background: #30B853; }
+
+/* ── Segment / Filter ── */
+.filter-wrap { background: rgba(255,255,255,0.7); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); padding: 10px 28px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.seg-group { display: flex; background: var(--surface2); border-radius: 10px; padding: 2px; gap: 2px; }
+.seg { padding: 5px 14px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--text2); transition: all .15s; white-space: nowrap; font-family: -apple-system,'Noto Sans KR',sans-serif; }
+.seg.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.12); font-weight: 600; }
+.search-wrap { margin-left: auto; position: relative; }
+.search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text3); }
+.search-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px 7px 32px; color: var(--text); font-size: 13px; font-family: -apple-system,'Noto Sans KR',sans-serif; width: 210px; outline: none; transition: all .15s; }
+.search-box:focus { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,113,227,0.15); }
+.search-box::placeholder { color: var(--text3); }
+.filter-count { font-size: 12px; color: var(--text3); white-space: nowrap; }
+.filter-count strong { color: var(--accent); font-weight: 600; }
+
+/* ── Main ── */
+.main { padding: 22px 28px 120px; }
+.stats-row { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; margin-bottom: 24px; }
+.scard { background: var(--surface); border-radius: 16px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.07), 0 4px 12px rgba(0,0,0,0.04); }
+.scard-icon { font-size: 18px; margin-bottom: 8px; }
+.scard-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; font-weight: 500; }
+.scard-val { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+.scard-val.blue { color: var(--accent); }
+.scard-val.green { color: var(--green); }
+.scard-val.red { color: var(--red); }
+.scard-val.orange { color: var(--orange); }
+
+/* ── Cards ── */
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 16px; }
+.acard { background: var(--surface); border-radius: 18px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.05); transition: all .2s; position: relative; border: 1.5px solid transparent; }
+.acard:hover { box-shadow: 0 4px 24px rgba(0,0,0,0.12); transform: translateY(-1px); }
+.acard.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,113,227,0.15); }
+
+/* compare checkbox */
+.cmp-chk-wrap { position: absolute; top: 14px; left: 14px; z-index: 5; }
+.cmp-chk { width: 20px; height: 20px; cursor: pointer; accent-color: var(--accent); }
+
+/* Card header */
+.acard-header { padding: 15px 16px 14px 46px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.acard-title { font-weight: 700; font-size: 14px; line-height: 1.4; color: var(--text); }
+.acard-case { font-size: 11px; color: var(--text3); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.badge { font-size: 10px; padding: 3px 9px; border-radius: 20px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.badge-apt { background: rgba(0,113,227,0.1); color: var(--accent); }
+.badge-villa { background: rgba(175,82,222,0.1); color: var(--purple); }
+.badge-officetel { background: var(--green-light); color: var(--green); }
+.badge-etc { background: var(--surface2); color: var(--text2); }
+
+/* Card body */
+.acard-body { padding: 14px 16px; }
+
+/* Price grid */
+.price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.price-block { background: var(--surface2); border-radius: 10px; padding: 10px 12px; }
+.price-lbl { font-size: 10px; color: var(--text3); margin-bottom: 3px; font-weight: 500; letter-spacing: 0.2px; }
+.price-val { font-size: 16px; font-weight: 700; letter-spacing: -0.4px; }
+.price-val.accent { color: var(--accent); }
+.price-val.green { color: var(--green); }
+.price-rate { font-size: 11px; color: var(--text3); margin-top: 1px; font-variant-numeric: tabular-nums; }
+
+/* Gap bar */
+.gap-bar-wrap { background: var(--surface2); border-radius: 12px; padding: 11px 13px; margin-bottom: 12px; }
+.gap-bar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; }
+.gap-bar-label { font-size: 11px; color: var(--text2); font-weight: 500; }
+.gap-amount { font-size: 13px; font-weight: 700; letter-spacing: -0.3px; }
+.gap-bar-track { height: 5px; background: rgba(0,0,0,0.08); border-radius: 10px; overflow: hidden; }
+.gap-bar-fill { height: 100%; border-radius: 10px; background: linear-gradient(90deg, var(--green), #30D158); }
+.gap-bar-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--text3); }
+
+/* Tags */
+.tags-row { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
+.tag { font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 600; }
+.tag-good { background: var(--green-light); color: var(--green); }
+.tag-warn { background: var(--orange-light); color: var(--orange); }
+.tag-bad { background: var(--red-light); color: var(--red); }
+.tag-neutral { background: var(--surface2); color: var(--text2); }
+.tag-blue { background: var(--accent-light); color: var(--accent); }
+
+/* Note */
+.note-box { background: var(--surface2); border-radius: 10px; padding: 9px 12px; font-size: 12px; color: var(--text2); line-height: 1.5; margin-bottom: 12px; }
+
+/* ── Links section ── */
+.links-section { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 0; }
+.links-title { font-size: 11px; font-weight: 600; color: var(--text2); margin-bottom: 8px; display: flex; align-items: center; gap: 4px; }
+.links-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.link-item { display: flex; flex-direction: column; gap: 3px; }
+.link-lbl { font-size: 10px; color: var(--text3); font-weight: 500; }
+.link-input-wrap { display: flex; gap: 4px; align-items: center; }
+.link-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 11px; color: var(--text); font-family: -apple-system,'Noto Sans KR',sans-serif; outline: none; transition: all .15s; min-width: 0; }
+.link-input:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 2px rgba(0,113,227,0.12); }
+.link-input::placeholder { color: var(--text3); font-size: 10px; }
+.link-open { width: 26px; height: 26px; border-radius: 7px; background: var(--accent-light); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; transition: all .15s; text-decoration: none; }
+.link-open:hover { background: var(--accent); }
+.link-open:hover svg { color: white; }
+.link-open svg { color: var(--accent); }
+
+/* ── Attachments ── */
+.attach-section { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+.attach-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.attach-title { font-size: 11px; color: var(--text2); font-weight: 500; display: flex; align-items: center; gap: 5px; }
+.attach-count { background: var(--surface2); color: var(--text3); font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 10px; }
+.btn-file-label { background: var(--surface2); border: 1px solid var(--border); color: var(--text2); padding: 4px 10px; border-radius: 8px; font-size: 11px; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; font-weight: 500; transition: all .12s; }
+.btn-file-label:hover { background: #E8E8ED; }
+.file-input { display: none; }
+.attach-grid { display: flex; gap: 7px; flex-wrap: wrap; }
+.attach-thumb { position: relative; width: 68px; height: 68px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); cursor: pointer; background: var(--surface2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .15s; }
+.attach-thumb:hover { border-color: var(--accent); transform: scale(1.05); }
+.attach-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.pdf-icon { font-size: 24px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.pdf-label { font-size: 8px; color: var(--red); font-weight: 700; }
+.thumb-del { position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; background: rgba(0,0,0,0.55); border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 8px; color: white; cursor: pointer; border: none; }
+.attach-thumb:hover .thumb-del { display: flex; }
+.thumb-name { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.6); font-size: 8px; color: #fff; padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drop-zone { border: 1.5px dashed var(--text3); border-radius: 10px; width: 68px; height: 68px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text3); font-size: 20px; transition: all .15s; flex-shrink: 0; }
+.drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+.upload-msg { font-size: 11px; color: var(--green); margin-top: 4px; min-height: 14px; }
+
+/* ── Card Footer ── */
+.acard-footer { padding: 11px 16px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.date-wrap { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.date-val { color: var(--text2); font-weight: 500; }
+.dday { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+.dday-upcoming { background: var(--orange-light); color: var(--orange); }
+.dday-today { background: var(--red-light); color: var(--red); }
+.dday-past { background: var(--surface2); color: var(--text3); }
+.footer-actions { display: flex; gap: 5px; }
+.btn-card { background: var(--surface2); border: 1px solid var(--border); color: var(--text2); padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 500; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; transition: all .12s; }
+.btn-card:hover { background: #E8E8ED; }
+.btn-card.del:hover { background: var(--red-light); color: var(--red); border-color: var(--red); }
+
+/* ── KakaoTalk copy button ── */
+.btn-kakao { background: var(--kakao); color: var(--kakao-text); border: none; padding: 5px 11px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; transition: all .12s; display: flex; align-items: center; gap: 4px; }
+.btn-kakao:hover { background: #F5DC00; transform: scale(1.03); }
+.btn-kakao:active { transform: scale(0.98); }
+
+/* ── Compare float bar ── */
+.cmp-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 150; background: rgba(255,255,255,0.95); backdrop-filter: saturate(180%) blur(20px); border-top: 1px solid var(--border); padding: 14px 28px; display: flex; align-items: center; gap: 14px; transform: translateY(100%); transition: transform .3s cubic-bezier(.34,1.4,.64,1); box-shadow: 0 -4px 30px rgba(0,0,0,0.12); }
+.cmp-bar.show { transform: translateY(0); }
+.cmp-bar-info { }
+.cmp-bar-title { font-size: 14px; font-weight: 700; color: var(--accent); }
+.cmp-bar-sub { font-size: 11px; color: var(--text3); margin-top: 1px; }
+.cmp-pills { display: flex; gap: 6px; flex: 1; align-items: center; overflow-x: auto; }
+.cmp-pill { background: var(--accent-light); border: 1px solid rgba(0,113,227,0.2); border-radius: 20px; padding: 4px 12px; font-size: 11px; font-weight: 600; color: var(--accent); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cmp-pill-x { cursor: pointer; color: var(--text3); font-size: 12px; }
+.cmp-pill-x:hover { color: var(--red); }
+.cmp-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.btn-cmp-main { background: var(--accent); color: #fff; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; transition: all .15s; }
+.btn-cmp-main:hover { background: #0077ED; }
+.btn-cmp-print { background: var(--green); color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; }
+.btn-cmp-clear { background: var(--surface2); border: 1px solid var(--border); color: var(--text2); padding: 10px 14px; border-radius: 10px; font-size: 13px; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; }
+
+/* ── Form modal ── */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 200; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+.modal-overlay.show { display: flex; }
+.modal { background: var(--surface); border-radius: 20px; width: 660px; max-width: 95vw; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.25); animation: modalIn .25s cubic-bezier(.34,1.4,.64,1); }
+@keyframes modalIn { from { transform: scale(0.94) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+.modal-header { padding: 22px 24px 0; display: flex; justify-content: space-between; align-items: center; }
+.modal-title { font-size: 19px; font-weight: 700; letter-spacing: -0.4px; }
+.modal-close { width: 28px; height: 28px; background: var(--surface2); border: none; border-radius: 50%; cursor: pointer; font-size: 14px; color: var(--text2); display: flex; align-items: center; justify-content: center; }
+.modal-close:hover { background: #E8E8ED; }
+.modal-body { padding: 18px 24px 24px; }
+.form-section { margin-bottom: 18px; }
+.form-section-title { font-size: 11px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form-full { grid-column: 1/-1; }
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-label { font-size: 11px; color: var(--text2); font-weight: 500; }
+.form-input, .form-select, .form-textarea { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; color: var(--text); font-size: 13px; font-family: -apple-system,'Noto Sans KR',sans-serif; outline: none; transition: all .15s; width: 100%; }
+.form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px rgba(0,113,227,0.12); }
+.form-select option { background: var(--surface); }
+.form-textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
+.form-hint { font-size: 10px; color: var(--text3); }
+.modal-footer { padding: 0 24px 22px; display: flex; gap: 8px; justify-content: flex-end; }
+.btn-modal-cancel { background: var(--surface2); border: 1px solid var(--border); color: var(--text2); padding: 10px 18px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; }
+.btn-modal-save { background: var(--accent); color: #fff; border: none; padding: 10px 22px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; }
+.btn-modal-save:hover { background: #0077ED; }
+
+/* ── Compare Report modal ── */
+.cmp-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 250; flex-direction: column; backdrop-filter: blur(6px); }
+.cmp-overlay.show { display: flex; }
+.cmp-modal-wrap { display: flex; flex-direction: column; height: 100%; }
+.cmp-topbar { background: rgba(255,255,255,0.95); border-bottom: 1px solid var(--border); padding: 14px 26px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; backdrop-filter: blur(10px); }
+.cmp-topbar-title { font-size: 16px; font-weight: 700; color: var(--text); }
+.cmp-topbar-actions { display: flex; gap: 8px; }
+.cmp-body { flex: 1; overflow-y: auto; padding: 24px 28px; background: var(--bg); }
+
+/* Compare table */
+.rank-row { display: grid; gap: 12px; margin-bottom: 20px; }
+.rank-card { background: var(--surface); border-radius: 16px; padding: 18px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1.5px solid var(--border); }
+.rank-card.r1 { border-color: #FFD60A; background: #FFFCF0; }
+.rank-card.r2 { border-color: var(--accent); background: var(--accent-light); }
+.rank-card.r3 { border-color: var(--purple); background: rgba(175,82,222,0.05); }
+.rank-emoji { font-size: 24px; margin-bottom: 6px; }
+.rank-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
+.rank-score-label { font-size: 11px; color: var(--text2); margin-top: 5px; }
+.rank-score { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; color: var(--accent); }
+
+.cmp-table-wrap { background: var(--surface); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
+.cmp-table { width: 100%; border-collapse: collapse; }
+.cmp-table th { background: var(--surface2); padding: 10px 14px; font-size: 11px; font-weight: 600; color: var(--text2); text-align: center; border-bottom: 1px solid var(--border); }
+.cmp-table th.lbl { text-align: left; }
+.cmp-table td { padding: 9px 14px; font-size: 12px; text-align: center; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; vertical-align: middle; }
+.cmp-table td.lbl { text-align: left; font-size: 11px; color: var(--text2); font-weight: 600; background: rgba(0,0,0,0.01); }
+.cmp-table tr:last-child td { border-bottom: none; }
+.cmp-table tr.sec td { background: var(--surface2); font-size: 10px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.4px; padding: 6px 14px; }
+.cmp-table td.best { color: var(--green); font-weight: 700; }
+.cmp-table td.best::after { content: ' ↑'; font-size: 9px; }
+.cmp-table td.worst { color: var(--red); }
+.cmp-note-td { font-size: 11px; text-align: left !important; color: var(--text2) !important; line-height: 1.5; max-width: 180px; word-break: keep-all; }
+
+.chart-section { background: var(--surface); border-radius: 16px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.chart-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 14px; }
+.bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.bar-lbl { font-size: 11px; color: var(--text2); width: 90px; text-align: right; flex-shrink: 0; }
+.bar-tracks { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.bar-track { height: 8px; background: var(--surface2); border-radius: 4px; overflow: visible; position: relative; }
+.bar-fill { height: 100%; border-radius: 4px; opacity: 0.85; }
+.bar-val { position: absolute; right: -34px; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--text3); }
+
+/* ── File Viewer ── */
+.viewer-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 300; flex-direction: column; }
+.viewer-overlay.show { display: flex; }
+.viewer-toolbar { background: rgba(0,0,0,0.8); border-bottom: 1px solid rgba(255,255,255,0.1); padding: 12px 22px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.viewer-info { }
+.viewer-filename { font-size: 13px; font-weight: 600; color: #fff; }
+.viewer-meta { font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 1px; }
+.viewer-controls { display: flex; gap: 8px; align-items: center; }
+.viewer-counter { font-size: 12px; color: rgba(255,255,255,0.5); padding: 0 6px; }
+.viewer-nav { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 6px 13px; border-radius: 8px; font-size: 13px; cursor: pointer; transition: all .15s; }
+.viewer-nav:hover:not(:disabled) { background: rgba(255,255,255,0.2); }
+.viewer-nav:disabled { opacity: 0.3; cursor: default; }
+.btn-dl { background: var(--green); color: #fff; border: none; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.btn-v-close { background: rgba(255,255,255,0.12); border: none; color: #fff; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.viewer-content { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; overflow: hidden; }
+.viewer-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+.viewer-pdf { width: 100%; height: 100%; border: none; border-radius: 8px; }
+.viewer-strip { display: flex; gap: 7px; padding: 10px 20px; background: rgba(0,0,0,0.7); border-top: 1px solid rgba(255,255,255,0.08); overflow-x: auto; flex-shrink: 0; }
+.strip-thumb { width: 48px; height: 48px; border-radius: 8px; overflow: hidden; flex-shrink: 0; border: 2px solid transparent; cursor: pointer; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; transition: all .15s; }
+.strip-thumb.active { border-color: var(--accent); }
+.strip-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ── Toast ── */
+.toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px); background: rgba(0,0,0,0.8); color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: 500; z-index: 500; opacity: 0; transition: all .3s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── Empty ── */
+.empty-state { text-align: center; padding: 80px 20px; color: var(--text3); }
+.empty-icon { font-size: 44px; margin-bottom: 14px; }
+.empty-title { font-size: 17px; font-weight: 600; color: var(--text2); margin-bottom: 6px; }
+.empty-sub { font-size: 14px; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.18); border-radius: 3px; }
+
+/* ── Firebase sync status ── */
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.sync-dot.connected { background: var(--green); box-shadow: 0 0 0 2px rgba(52,199,89,0.25); }
+.sync-dot.connecting { background: var(--orange); animation: pulse 1.2s infinite; }
+.sync-dot.disconnected { background: var(--text3); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.sync-label { font-size: 11px; color: var(--text2); font-weight: 500; }
+.btn-fb-setup { background: transparent; border: 1px solid var(--border); color: var(--text2); padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; display: flex; align-items: center; gap: 5px; transition: all .15s; }
+.btn-fb-setup:hover { background: var(--surface2); }
+
+/* ── Firebase setup modal ── */
+.fb-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 400; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
+.fb-overlay.show { display: flex; }
+.fb-modal { background: var(--surface); border-radius: 20px; width: 520px; max-width: 95vw; box-shadow: 0 20px 60px rgba(0,0,0,0.2); animation: modalIn .25s cubic-bezier(.34,1.4,.64,1); overflow: hidden; }
+.fb-modal-header { padding: 22px 22px 0; display: flex; justify-content: space-between; align-items: flex-start; }
+.fb-modal-title { font-size: 18px; font-weight: 700; }
+.fb-modal-sub { font-size: 12px; color: var(--text2); margin-top: 4px; line-height: 1.5; }
+.fb-modal-body { padding: 18px 22px 22px; }
+.fb-step { background: var(--surface2); border-radius: 12px; padding: 13px 15px; margin-bottom: 12px; }
+.fb-step-title { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.fb-step-desc { font-size: 11px; color: var(--text2); line-height: 1.6; }
+.fb-step-desc a { color: var(--accent); text-decoration: none; }
+.fb-config-area { width: 100%; background: #1D1D1F; color: #A8FF78; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 12px; font-size: 11px; font-family: 'Courier New', monospace; min-height: 120px; resize: vertical; outline: none; line-height: 1.6; }
+.fb-config-area:focus { border-color: var(--accent); }
+.fb-modal-footer { padding: 0 22px 20px; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.fb-status-msg { font-size: 11px; color: var(--text3); flex: 1; }
+.fb-status-msg.ok { color: var(--green); }
+.fb-status-msg.err { color: var(--red); }
+.btn-fb-connect { background: var(--accent); color: #fff; border: none; padding: 10px 20px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; }
+.btn-fb-connect:hover { background: #0077ED; }
+.btn-fb-disconnect { background: var(--red-light); color: var(--red); border: 1px solid var(--red); padding: 10px 16px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: -apple-system,'Noto Sans KR',sans-serif; }
+
+/* ── Print ── */
+@media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { background: #fff !important; color: #000 !important; }
+  header, .filter-wrap, .cmp-bar, .cmp-overlay, .modal-overlay, .viewer-overlay, .toast, .fb-overlay { display: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏛</div>
+    경매분석 모음툴
+  </div>
+  <div class="header-actions">
+    <button class="btn-fb-setup" onclick="openFbModal()">
+      <span class="sync-dot disconnected" id="syncDot"></span>
+      <span class="sync-label" id="syncLabel">연결 중…</span>
+    </button>
+    <button class="btn btn-ghost" onclick="printFromHeader()">🖨 프린트</button>
+    <button class="btn btn-primary" onclick="openModal()">+ 물건 추가</button>
+  </div>
+</header>
+
+<!-- Filter bar -->
+<div class="filter-wrap">
+  <div class="seg-group">
+    <div class="seg on" onclick="setFilter('all',this)">전체</div>
+    <div class="seg" onclick="setFilter('apt',this)">아파트</div>
+    <div class="seg" onclick="setFilter('villa',this)">빌라/연립</div>
+    <div class="seg" onclick="setFilter('officetel',this)">오피스텔</div>
+    <div class="seg" onclick="setFilter('etc',this)">기타</div>
+  </div>
+  <div class="seg-group">
+    <div class="seg on" onclick="setFilter2('all',this)">일정 전체</div>
+    <div class="seg" onclick="setFilter2('upcoming',this)">📅 예정</div>
+    <div class="seg" onclick="setFilter2('gap',this)">💰 갭투자</div>
+  </div>
+  <span class="filter-count" id="filterCount">전체 <strong>0</strong>건</span>
+  <div class="search-wrap">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input class="search-box" type="text" placeholder="물건명, 소재지 검색…" oninput="setSearch(this.value)">
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <!-- Stats row -->
+  <div class="stats-row">
+    <div class="scard"><div class="scard-icon">📦</div><div class="scard-label">총 물건</div><div class="scard-val blue" id="sTot">0</div></div>
+    <div class="scard"><div class="scard-icon">📅</div><div class="scard-label">예정</div><div class="scard-val green" id="sUp">0</div></div>
+    <div class="scard"><div class="scard-icon">💸</div><div class="scard-label">평균 갭</div><div class="scard-val" id="sGap">-</div></div>
+    <div class="scard"><div class="scard-icon">📊</div><div class="scard-label">낙찰가율</div><div class="scard-val" id="sRate">-</div></div>
+    <div class="scard"><div class="scard-icon">⚠️</div><div class="scard-label">D-7 이내</div><div class="scard-val red" id="sUrgent">0</div></div>
+  </div>
+  <!-- Cards -->
+  <div class="cards-grid" id="cardsGrid"></div>
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-icon">🏠</div>
+    <div class="empty-title">등록된 물건이 없습니다</div>
+    <div class="empty-sub">상단 "+ 물건 추가"를 눌러 물건을 등록하세요</div>
+  </div>
+</div>
+
+<!-- Compare float bar -->
+<div class="cmp-bar" id="cmpBar">
+  <div class="cmp-bar-info">
+    <div class="cmp-bar-title" id="cmpBarTitle">0개 선택</div>
+    <div class="cmp-bar-sub">2~5개 선택 후 비교</div>
+  </div>
+  <div class="cmp-pills" id="cmpPills"></div>
+  <div class="cmp-actions">
+    <button class="btn-cmp-clear" onclick="clearSel()">취소</button>
+    <button class="btn-cmp-main" onclick="openCmp()">📊 비교 분석</button>
+    <button class="btn-cmp-print" onclick="printReport()">🖨 바로 프린트</button>
+  </div>
+</div>
+
+<!-- Form modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">물건 추가</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-section">
+        <div class="form-section-title">기본 정보</div>
+        <div class="form-grid">
+          <div class="form-group form-full">
+            <label class="form-label">물건명 *</label>
+            <input class="form-input" id="f_name" placeholder="예) 분당구 상록마을4 임광보성 32평">
+          </div>
+          <div class="form-group form-full">
+            <label class="form-label">소재지</label>
+            <input class="form-input" id="f_addr" placeholder="예) 경기 성남시 분당구 정자동 181…">
+          </div>
+          <div class="form-group">
+            <label class="form-label">사건번호</label>
+            <input class="form-input" id="f_case" placeholder="예) 성남7계 2025 타경 52185">
+          </div>
+          <div class="form-group">
+            <label class="form-label">용도</label>
+            <select class="form-select" id="f_type">
+              <option value="apt">아파트</option>
+              <option value="villa">빌라/연립</option>
+              <option value="officetel">오피스텔</option>
+              <option value="etc">기타</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">가격 정보 (단위: 만원)</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">감정가</label>
+            <input class="form-input" id="f_appraise" type="number" placeholder="145300">
+            <span class="form-hint">145300 = 14억 5300만</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">최저입찰가</label>
+            <input class="form-input" id="f_minbid" type="number" placeholder="145300">
+          </div>
+          <div class="form-group">
+            <label class="form-label">입찰보증금</label>
+            <input class="form-input" id="f_deposit" type="number" placeholder="14530">
+          </div>
+          <div class="form-group">
+            <label class="form-label">매각기일</label>
+            <input class="form-input" id="f_saledate" type="date">
+          </div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">시세 정보 (단위: 만원)</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">매매 실거래가</label>
+            <input class="form-input" id="f_market" type="number" placeholder="180000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">전세 실거래가</label>
+            <input class="form-input" id="f_jeonse" type="number" placeholder="70000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">현재 매매 호가</label>
+            <input class="form-input" id="f_asking" type="number" placeholder="198000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">현재 전세 호가</label>
+            <input class="form-input" id="f_asking_jeonse" type="number" placeholder="75000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">건물면적 (평)</label>
+            <input class="form-input" id="f_area" type="number" step="0.1" placeholder="32">
+          </div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">🔗 정보 링크</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">📋 경매지 (아실)</label>
+            <input class="form-input" id="f_link_auction" type="url" placeholder="https://asil.kr/…">
+          </div>
+          <div class="form-group">
+            <label class="form-label">🗺 지도 (아실)</label>
+            <input class="form-input" id="f_link_map" type="url" placeholder="https://asil.kr/…">
+          </div>
+          <div class="form-group">
+            <label class="form-label">📈 실거래가/전세 (아실)</label>
+            <input class="form-input" id="f_link_trade" type="url" placeholder="https://asil.kr/…">
+          </div>
+          <div class="form-group">
+            <label class="form-label">🏷 호가 (네이버)</label>
+            <input class="form-input" id="f_link_naver" type="url" placeholder="https://naver.me/…">
+          </div>
+          <div class="form-group form-full">
+            <label class="form-label">📊 거래량 (호갱노노)</label>
+            <input class="form-input" id="f_link_hogaeng" type="url" placeholder="https://hogangnono.com/…">
+          </div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">메모</div>
+        <div class="form-group">
+          <textarea class="form-textarea" id="f_note" placeholder="특이사항, 권리분석, 현장 메모 등…"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-modal-save" onclick="saveItem()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- Compare Report modal -->
+<div class="cmp-overlay" id="cmpOverlay">
+  <div class="cmp-modal-wrap">
+    <div class="cmp-topbar">
+      <div class="cmp-topbar-title">📊 비교 분석 리포트</div>
+      <div class="cmp-topbar-actions">
+        <button class="btn btn-green" onclick="printReport()">🖨 프린트 / PDF</button>
+        <button class="btn btn-ghost" onclick="closeCmp()">닫기</button>
+      </div>
+    </div>
+    <div class="cmp-body" id="cmpBody"></div>
+  </div>
+</div>
+
+<!-- File viewer -->
+<div class="viewer-overlay" id="viewerOverlay">
+  <div class="viewer-toolbar">
+    <div class="viewer-info">
+      <div class="viewer-filename" id="vFilename"></div>
+      <div class="viewer-meta" id="vMeta"></div>
+    </div>
+    <div class="viewer-controls">
+      <span class="viewer-counter" id="vCounter"></span>
+      <button class="viewer-nav" id="vPrev" onclick="viewNav(-1)">◀</button>
+      <button class="viewer-nav" id="vNext" onclick="viewNav(1)">▶</button>
+      <button class="btn-dl" onclick="dlCurrent()">⬇ 다운로드</button>
+      <button class="btn-v-close" onclick="closeViewer()">✕</button>
+    </div>
+  </div>
+  <div class="viewer-content" id="vContent"></div>
+  <div class="viewer-strip" id="vStrip"></div>
+</div>
+
+<!-- Firebase status modal -->
+<div class="fb-overlay" id="fbOverlay">
+  <div class="fb-modal">
+    <div class="fb-modal-header">
+      <div>
+        <div class="fb-modal-title">Firebase 동기화 상태</div>
+        <div class="fb-modal-sub">gyuing-db73a 프로젝트에 연결됩니다.<br>어느 기기·브라우저에서든 데이터가 실시간 동기화됩니다.</div>
+      </div>
+      <button class="modal-close" onclick="closeFbModal()" style="margin-top:2px">✕</button>
+    </div>
+    <div class="fb-modal-body">
+      <div class="fb-step" style="display:flex;align-items:center;gap:12px;">
+        <span class="sync-dot" id="syncDotModal" style="width:12px;height:12px"></span>
+        <div>
+          <div style="font-size:14px;font-weight:600" id="fbModalStatusText">연결 중…</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:2px">컬렉션: auction_items &nbsp;|&nbsp; 프로젝트: gyuing-db73a</div>
+        </div>
+      </div>
+      <div class="fb-step" style="margin-top:10px">
+        <div class="fb-step-title">동기화 안내</div>
+        <div class="fb-step-desc">
+          - 물건 추가/수정/삭제 시 Firebase에 자동 저장됩니다.<br>
+          - 같은 페이지를 다른 기기에서 열면 실시간으로 반영됩니다.<br>
+          - 사진/PDF 첨부파일은 해당 기기에만 저장됩니다.<br>
+          - 인터넷 연결이 없으면 로컬 저장 후 재연결 시 동기화됩니다.
+        </div>
+      </div>
+    </div>
+    <div class="fb-modal-footer">
+      <button class="btn-modal-cancel" onclick="closeFbModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══ IndexedDB ══════════════════════════════════
+let db;
+function initDB(){
+  return new Promise((res,rej)=>{
+    const req=indexedDB.open('AuctionFiles',3);
+    req.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains('files'))d.createObjectStore('files',{keyPath:'id'});};
+    req.onsuccess=e=>{db=e.target.result;res();};
+    req.onerror=()=>rej(req.error);
+  });
+}
+const dbPut=(id,blob,name,type,size)=>new Promise((res,rej)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put({id,blob,name,type,size});tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
+const dbGet=id=>new Promise((res,rej)=>{const tx=db.transaction('files','readonly');const r=tx.objectStore('files').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+const dbDel=id=>new Promise((res,rej)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').delete(id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
+
+// ══ State ══════════════════════════════════════
+let items=[], fMode='all', fMode2='all', sQuery='', editId=null, selIds=new Set();
+let vFiles=[], vIdx=0;
+
+function loadItems(){
+  items=JSON.parse(localStorage.getItem('auc3')||'[]');
+  if(!items.length){
+    items=[
+      {id:1,name:'분당구 상록마을4 임광보성 32평',addr:'경기 성남시 분당구 정자동 181 상록마을 404동 10층 1004호',caseNo:'성남7계 2025 타경 52185',type:'apt',appraise:145300,minbid:145300,deposit:14530,saledate:'2026-04-15',market:180000,jeonse:70000,asking:198000,asking_jeonse:75000,area:32,note:'최근3개월 매매 18억 / 전세 7억. 현재호가 중층 19.8억',files:[],links:{auction:'',map:'',trade:'',naver:'',hogaeng:''}},
+      {id:2,name:'동작구 대방동 삼성래미안 25평',addr:'서울 동작구 대방동 355 래미안 201동 7층 702호',caseNo:'서울남부 2025 타경 11093',type:'apt',appraise:82000,minbid:65600,deposit:6560,saledate:'2026-04-20',market:90000,jeonse:55000,asking:92000,asking_jeonse:58000,area:25,note:'1회 유찰 80%. 대방역 도보 3분',files:[],links:{auction:'',map:'',trade:'',naver:'',hogaeng:''}}
+    ];
+    save();
+  }
+  // 구버전 데이터 links 필드 보정
+  items=items.map(it=>({...it,links:it.links||{auction:'',map:'',trade:'',naver:'',hogaeng:''}}));
+}
+function save(){ localStorage.setItem('auc3',JSON.stringify(items)); }
+
+// ══ Utils ══════════════════════════════════════
+function fmt(v){ if(!v) return '-'; const a=Math.floor(v/10000),m=v%10000; return a?(m?a+'억 '+m+'만':a+'억'):m+'만'; }
+function fmtSz(b){ return b<1048576?(b/1024).toFixed(0)+'KB':(b/1048576).toFixed(1)+'MB'; }
+function dday(ds){ if(!ds) return null; const t=new Date();t.setHours(0,0,0,0);const d=new Date(ds);d.setHours(0,0,0,0);return Math.ceil((d-t)/86400000); }
+function typeName(t){ return {apt:'아파트',villa:'빌라/연립',officetel:'오피스텔',etc:'기타'}[t]||'-'; }
+function badge(t){ const m={apt:['아파트','badge-apt'],villa:['빌라/연립','badge-villa'],officetel:['오피스텔','badge-officetel'],etc:['기타','badge-etc']}; const[l,c]=m[t]||['기타','badge-etc']; return `<span class="badge ${c}">${l}</span>`; }
+function makeTags(item){
+  const t=[];
+  if(item.market&&item.appraise){const r=(item.market/item.appraise*100).toFixed(0);t.push([r>=110?'tag-good':r>=90?'tag-warn':'tag-bad',`시세/감정 ${r}%`]);}
+  if(item.jeonse&&item.minbid){const g=item.minbid-item.jeonse;t.push([g<=20000?'tag-good':g<=50000?'tag-warn':'tag-bad',g<=20000?'갭 유리':g<=50000?'갭 검토':'갭 큼']);}
+  const d=dday(item.saledate);
+  if(d!==null)t.push([d===0?'tag-bad':d>0&&d<=7?'tag-warn':d>0?'tag-neutral':'tag-neutral',d===0?'D-Day':d>0?`D-${d}`:'완료']);
+  if(item.files?.length)t.push(['tag-blue',`📎 ${item.files.length}`]);
+  return t.map(([c,l])=>`<span class="tag ${c}">${l}</span>`).join('');
+}
+
+// ── KakaoTalk copy text (이모지 없는 순수 텍스트) ──
+function makeKakaoText(item){
+  const lines=[];
+  lines.push(`[${item.name}]`);
+  if(item.addr) lines.push(`소재지: ${item.addr}`);
+  if(item.caseNo) lines.push(`사건번호: ${item.caseNo} | ${typeName(item.type)}${item.area?' | '+item.area+'평':''}`);
+  lines.push('');
+  lines.push(`감정가: ${fmt(item.appraise)}`);
+  lines.push(`최저가: ${fmt(item.minbid)}${item.appraise?' ('+(item.minbid/item.appraise*100).toFixed(0)+'%)':''}`);
+  if(item.deposit) lines.push(`입찰보증금: ${fmt(item.deposit)}`);
+  lines.push('');
+  if(item.market) lines.push(`매매 실거래가: ${fmt(item.market)}`);
+  if(item.jeonse) lines.push(`전세 실거래가: ${fmt(item.jeonse)}`);
+  if(item.asking) lines.push(`매매 호가: ${fmt(item.asking)}`);
+  if(item.asking_jeonse) lines.push(`전세 호가: ${fmt(item.asking_jeonse)}`);
+  if(item.minbid&&item.jeonse) lines.push(`갭 (최저-전세): ${fmt(item.minbid-item.jeonse)}`);
+  if(item.saledate){const d=dday(item.saledate);lines.push(`\n매각기일: ${item.saledate}${d!==null&&d>=0?' (D-'+d+')':''}`);}
+  const lk=item.links||{};
+  const hasLink=Object.values(lk).some(v=>v);
+  if(hasLink){
+    lines.push('');
+    if(lk.auction) lines.push(`경매지(아실): ${lk.auction}`);
+    if(lk.map) lines.push(`지도(아실): ${lk.map}`);
+    if(lk.trade) lines.push(`실거래가/전세(아실): ${lk.trade}`);
+    if(lk.naver) lines.push(`호가(네이버): ${lk.naver}`);
+    if(lk.hogaeng) lines.push(`거래량(호갱노노): ${lk.hogaeng}`);
+  }
+  if(item.note){ lines.push(''); lines.push(`메모: ${item.note}`); }
+  return lines.join('\n');
+}
+
+function copyKakao(id){
+  const item=items.find(i=>i.id===id);
+  if(!item) return;
+  navigator.clipboard.writeText(makeKakaoText(item)).then(()=>{
+    showToast('📋 카카오톡 공유 텍스트 복사됨!');
+  }).catch(()=>{
+    const ta=document.createElement('textarea');
+    ta.value=makeKakaoText(item);
+    document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+    showToast('📋 복사됨!');
+  });
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ══ Render ═════════════════════════════════════
+function renderCard(item){
+  const d=dday(item.saledate);
+  const ddH=d===null?'':d<0?`<span class="dday dday-past">완료</span>`:d===0?`<span class="dday dday-today">D-Day</span>`:`<span class="dday dday-upcoming">D-${d}</span>`;
+  const gap=(item.minbid&&item.jeonse)?item.minbid-item.jeonse:null;
+  const gapColor=gap!==null?(gap<=20000?'var(--green)':gap<=50000?'var(--orange)':'var(--red)'):'';
+  const gp=(item.market&&item.jeonse)?Math.min(100,Math.round(item.jeonse/item.market*100)):0;
+  const files=item.files||[];
+  const lk=item.links||{};
+  const sel=selIds.has(item.id);
+
+  const links=[
+    {key:'auction',icon:'📋',label:'경매지(아실)'},
+    {key:'map',icon:'🗺',label:'지도(아실)'},
+    {key:'trade',icon:'📈',label:'실거래가(아실)'},
+    {key:'naver',icon:'🏷',label:'호가(네이버)'},
+    {key:'hogaeng',icon:'📊',label:'거래량(호갱)'},
+  ];
+
+  const thumbs=files.map(f=>{
+    const isImg=f.type.startsWith('image/');
+    return `<div class="attach-thumb" onclick="openViewer(${item.id},'${f.id}')">
+      ${isImg?`<img id="th_${f.id}" src="" alt="">`:'<div class="pdf-icon">📄<div class="pdf-label">PDF</div></div>'}
+      <div class="thumb-name">${f.name}</div>
+      <button class="thumb-del" onclick="delFile(event,${item.id},'${f.id}')">✕</button>
+    </div>`;
+  }).join('');
+
+  return `<div class="acard${sel?' selected':''}" id="card_${item.id}">
+    <div class="cmp-chk-wrap"><input type="checkbox" class="cmp-chk" ${sel?'checked':''} onchange="toggleSel(${item.id},this)"></div>
+    <div class="acard-header">
+      <div>
+        <div class="acard-title">${item.name}</div>
+        <div class="acard-case">${item.caseNo||''}${item.area?' · '+item.area+'평':''}</div>
+      </div>
+      ${badge(item.type)}
+    </div>
+    <div class="acard-body">
+      <div class="price-grid">
+        <div class="price-block"><div class="price-lbl">감정가</div><div class="price-val accent">${fmt(item.appraise)}</div></div>
+        <div class="price-block"><div class="price-lbl">최저입찰가</div><div class="price-val">${fmt(item.minbid)}</div>
+          <div class="price-rate">${item.appraise?(item.minbid/item.appraise*100).toFixed(0)+'%':''}</div></div>
+        <div class="price-block"><div class="price-lbl">매매 실거래가</div><div class="price-val">${fmt(item.market)}</div></div>
+        <div class="price-block"><div class="price-lbl">전세 실거래가</div><div class="price-val green">${fmt(item.jeonse)}</div></div>
+        ${item.asking?`<div class="price-block"><div class="price-lbl">매매 호가</div><div class="price-val">${fmt(item.asking)}</div></div>`:''}
+        ${item.asking_jeonse?`<div class="price-block"><div class="price-lbl">전세 호가</div><div class="price-val" style="color:var(--purple)">${fmt(item.asking_jeonse)}</div></div>`:''}
+      </div>
+      ${gap!==null?`<div class="gap-bar-wrap">
+        <div class="gap-bar-header"><span class="gap-bar-label">갭 (최저가 − 전세 실거래가)</span>
+          <span class="gap-amount" style="color:${gapColor}">${fmt(gap)}</span></div>
+        <div class="gap-bar-track"><div class="gap-bar-fill" style="width:${gp}%"></div></div>
+        <div class="gap-bar-ends"><span>전세실거래 ${fmt(item.jeonse)}</span><span>전세율 ${gp}%</span><span>매매실거래 ${fmt(item.market)}</span></div>
+      </div>`:''}
+      <div class="tags-row">${makeTags(item)}</div>
+      ${item.note?`<div class="note-box">📝 ${item.note}</div>`:''}
+
+      <!-- Links -->
+      <div class="links-section">
+        <div class="links-title">🔗 정보 링크</div>
+        <div class="links-grid">
+          ${links.map(lnk=>`<div class="link-item">
+            <div class="link-lbl">${lnk.icon} ${lnk.label}</div>
+            <div class="link-input-wrap">
+              <input class="link-input" type="url" placeholder="URL 입력…" value="${lk[lnk.key]||''}"
+                onchange="saveLink(${item.id},'${lnk.key}',this.value)"
+                onblur="saveLink(${item.id},'${lnk.key}',this.value)">
+              ${lk[lnk.key]?`<a class="link-open" href="${lk[lnk.key]}" target="_blank" rel="noopener">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </a>`:''}
+            </div>
+          </div>`).join('')}
+        </div>
+      </div>
+
+      <!-- Attachments -->
+      <div class="attach-section">
+        <div class="attach-header">
+          <div class="attach-title">📎 첨부파일 <span class="attach-count">${files.length}</span></div>
+          <label class="btn-file-label">+ 파일 추가
+            <input class="file-input" type="file" multiple accept="image/*,.pdf" onchange="handleFiles(event,${item.id})">
+          </label>
+        </div>
+        <div class="attach-grid" id="ag_${item.id}"
+          ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,${item.id})">
+          ${thumbs}
+          <div class="drop-zone" onclick="document.querySelector('#card_${item.id} .file-input').click()"
+            ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,${item.id})">+</div>
+        </div>
+        <div class="upload-msg" id="prog_${item.id}"></div>
+      </div>
+    </div>
+    <div class="acard-footer">
+      <div class="date-wrap">
+        <span class="date-val">${item.saledate||'기일 미정'}</span>
+        ${ddH}
+      </div>
+      <div class="footer-actions">
+        <button class="btn-kakao" onclick="copyKakao(${item.id})" title="카카오톡 공유용 텍스트 복사">
+          <svg width="13" height="13" viewBox="0 0 24 24"><path d="M12 3C6.48 3 2 6.79 2 11.5c0 2.93 1.72 5.53 4.37 7.13L5 22l4.29-2.13c.87.23 1.78.36 2.71.36 5.52 0 10-3.81 10-8.5S17.52 3 12 3z" fill="currentColor"/></svg>
+          카톡 복사
+        </button>
+        <button class="btn-card" onclick="editItem(${item.id})">수정</button>
+        <button class="btn-card del" onclick="delItem(${item.id})">삭제</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function loadThumbs(){
+  for(const item of items){
+    for(const f of (item.files||[])){
+      if(!f.type.startsWith('image/')) continue;
+      const el=document.getElementById('th_'+f.id);
+      if(!el||el.src) continue;
+      try{const r=await dbGet(f.id);if(r)el.src=URL.createObjectURL(r.blob);}catch{}
+    }
+  }
+}
+
+function render(){
+  const data=filtered();
+  const grid=document.getElementById('cardsGrid');
+  const empty=document.getElementById('emptyState');
+  document.getElementById('filterCount').innerHTML=`전체 <strong>${data.length}</strong>건`;
+  if(!data.length){grid.innerHTML='';empty.style.display='block';}
+  else{empty.style.display='none';grid.innerHTML=data.map(renderCard).join('');loadThumbs();}
+  updateStats(); updateCmpBar();
+}
+
+function filtered(){
+  return items.filter(it=>{
+    if(fMode==='apt'&&it.type!=='apt') return false;
+    if(fMode==='villa'&&it.type!=='villa') return false;
+    if(fMode==='officetel'&&it.type!=='officetel') return false;
+    if(fMode==='etc'&&it.type!=='etc') return false;
+    if(fMode2==='upcoming'){const d=dday(it.saledate);if(d===null||d<0)return false;}
+    if(fMode2==='gap'){if(!it.jeonse||!it.minbid||(it.minbid-it.jeonse)>50000)return false;}
+    if(sQuery){const q=sQuery.toLowerCase();if(!it.name.toLowerCase().includes(q)&&!(it.addr||'').toLowerCase().includes(q))return false;}
+    return true;
+  });
+}
+
+function updateStats(){
+  document.getElementById('sTot').textContent=items.length;
+  document.getElementById('sUp').textContent=items.filter(i=>{const d=dday(i.saledate);return d!==null&&d>=0;}).length;
+  const gaps=items.filter(i=>i.jeonse&&i.minbid).map(i=>i.minbid-i.jeonse);
+  document.getElementById('sGap').textContent=gaps.length?fmt(Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length)):'-';
+  const rates=items.filter(i=>i.market&&i.appraise).map(i=>i.market/i.appraise*100);
+  document.getElementById('sRate').textContent=rates.length?(rates.reduce((a,b)=>a+b,0)/rates.length).toFixed(1)+'%':'-';
+  document.getElementById('sUrgent').textContent=items.filter(i=>{const d=dday(i.saledate);return d!==null&&d>=0&&d<=7;}).length;
+}
+
+// ── Link save ──
+function saveLink(id, key, val){
+  const item=items.find(i=>i.id===id); if(!item) return;
+  if(!item.links) item.links={};
+  item.links[key]=val.trim();
+  save(); fbSave(item); render();
+}
+
+// ── Filter / search ──
+function setFilter(mode,el){
+  fMode=mode;
+  document.querySelectorAll('.filter-wrap .seg-group:first-child .seg').forEach(s=>s.classList.remove('on'));
+  el.classList.add('on'); render();
+}
+function setFilter2(mode,el){
+  fMode2=mode;
+  document.querySelectorAll('.filter-wrap .seg-group:nth-child(2) .seg').forEach(s=>s.classList.remove('on'));
+  el.classList.add('on'); render();
+}
+function setSearch(v){ sQuery=v; render(); }
+
+// ── Selection ──
+function toggleSel(id,chk){
+  if(chk.checked){if(selIds.size>=5){chk.checked=false;showToast('최대 5개까지 선택 가능합니다');return;}selIds.add(id);}
+  else selIds.delete(id);
+  const card=document.getElementById('card_'+id);
+  if(card)card.classList.toggle('selected',chk.checked);
+  updateCmpBar();
+}
+function updateCmpBar(){
+  const n=selIds.size;
+  document.getElementById('cmpBarTitle').textContent=`${n}개 선택`;
+  document.getElementById('cmpBar').classList.toggle('show',n>=2);
+  document.getElementById('cmpPills').innerHTML=[...selIds].map(id=>{
+    const it=items.find(i=>i.id===id); if(!it) return '';
+    return `<div class="cmp-pill"><span>${it.name.length>12?it.name.slice(0,12)+'…':it.name}</span><span class="cmp-pill-x" onclick="removeSel(${id})">✕</span></div>`;
+  }).join('');
+}
+function removeSel(id){
+  selIds.delete(id);
+  const card=document.getElementById('card_'+id);
+  if(card){card.classList.remove('selected');const c=card.querySelector('.cmp-chk');if(c)c.checked=false;}
+  updateCmpBar();
+}
+function clearSel(){[...selIds].forEach(id=>removeSel(id));selIds.clear();updateCmpBar();}
+
+// ── Compare report ──
+function scoreItem(it){
+  let s=0;
+  if(it.market&&it.appraise) s+=(it.market/it.appraise)*30;
+  if(it.jeonse&&it.minbid) s+=(it.jeonse/it.minbid)*30;
+  const d=dday(it.saledate); if(d!==null&&d>0) s+=Math.min(d/30,1)*10;
+  if(it.minbid&&it.area){const pp=it.minbid/it.area;s+=Math.max(0,Math.min(30,(5000-pp)/5000*30));}
+  return Math.min(100,Math.round(s));
+}
+function openCmp(){
+  if(selIds.size<2){showToast('2개 이상 선택해주세요');return;}
+  const sc=items.filter(i=>selIds.has(i.id)).map(it=>({it,score:scoreItem(it)})).sort((a,b)=>b.score-a.score);
+  document.getElementById('cmpBody').innerHTML=buildCmpReport(sc);
+  document.getElementById('cmpOverlay').classList.add('show');
+}
+function buildCmpReport(sc){
+  const n=sc.length, its=sc.map(s=>s.it);
+  const cols=['#FFD60A','#0071E3','#AF52DE','#34C759','#FF3B30'];
+  const rankBadge=['🥇','🥈','🥉','4위','5위'];
+
+  const rankCards=sc.map(({it,score},i)=>`<div class="rank-card${i<3?' r'+(i+1):''}">
+    <div class="rank-emoji">${rankBadge[i]}</div>
+    <div class="rank-name">${it.name.length>14?it.name.slice(0,14)+'…':it.name}</div>
+    <div class="rank-score-label">종합점수</div>
+    <div class="rank-score">${score}</div>
+  </div>`).join('');
+
+  function bestCls(vals,higher=true,i){
+    const ns=vals.map(v=>parseFloat(v)||0);
+    const b=higher?Math.max(...ns):Math.min(...ns),w=higher?Math.min(...ns):Math.max(...ns);
+    if(ns[i]===b&&b!==w)return 'best'; if(ns[i]===w&&b!==w)return 'worst'; return '';
+  }
+  function row(lbl,vals,raw,higher=true){return `<tr><td class="lbl">${lbl}</td>${vals.map((v,i)=>`<td class="${bestCls(raw||vals,higher,i)}">${v}</td>`).join('')}</tr>`;}
+  function sec(lbl){return `<tr class="sec"><td colspan="${n+1}">${lbl}</td></tr>`;}
+
+  const appVals=its.map(i=>fmt(i.appraise)),appRaw=its.map(i=>i.appraise||0);
+  const minVals=its.map(i=>fmt(i.minbid)),minRaw=its.map(i=>i.minbid||0);
+  const rateVals=its.map(i=>i.appraise?(i.minbid/i.appraise*100).toFixed(1)+'%':'-'),rateRaw=its.map(i=>i.appraise?i.minbid/i.appraise*100:0);
+  const mktVals=its.map(i=>fmt(i.market)),mktRaw=its.map(i=>i.market||0);
+  const mktR=its.map(i=>i.appraise&&i.market?(i.market/i.appraise*100).toFixed(1)+'%':'-'),mktRR=its.map(i=>i.appraise&&i.market?i.market/i.appraise*100:0);
+  const jVals=its.map(i=>fmt(i.jeonse)),jRaw=its.map(i=>i.jeonse||0);
+  const jpVals=its.map(i=>i.market&&i.jeonse?(i.jeonse/i.market*100).toFixed(1)+'%':'-'),jpRaw=its.map(i=>i.market&&i.jeonse?i.jeonse/i.market*100:0);
+  const askVals=its.map(i=>fmt(i.asking));
+  const askJVals=its.map(i=>fmt(i.asking_jeonse));
+  const gVals=its.map(i=>(i.minbid&&i.jeonse)?fmt(i.minbid-i.jeonse):'-'),gRaw=its.map(i=>(i.minbid&&i.jeonse)?i.minbid-i.jeonse:99999999);
+  const ppVals=its.map(i=>(i.minbid&&i.area)?(Math.round(i.minbid/i.area/10)*10+'만/평'):'-'),ppRaw=its.map(i=>(i.minbid&&i.area)?i.minbid/i.area:0);
+  const ddVals=its.map(i=>{const d=dday(i.saledate);return d===null?'-':d<0?'완료':d===0?'D-Day':`D-${d}`;});
+  const ddRaw=its.map(i=>{const d=dday(i.saledate);return d&&d>0?d:d===0?0:-999;});
+
+  const table=`<div class="cmp-table-wrap"><table class="cmp-table">
+    <thead><tr><th class="lbl">항목</th>${its.map((it,i)=>`<th style="color:${cols[i]}">${it.name.length>9?it.name.slice(0,9)+'…':it.name}</th>`).join('')}</tr></thead>
+    <tbody>
+      ${sec('📌 입찰')}${row('감정가',appVals,appRaw)}${row('최저가',minVals,minRaw,false)}${row('최저가율',rateVals,rateRaw,false)}
+      ${sec('💰 시세')}${row('매매 실거래가',mktVals,mktRaw)}${row('실거래/감정',mktR,mktRR)}${row('전세 실거래가',jVals,jRaw)}${row('전세가율',jpVals,jpRaw)}${row('매매 호가',askVals,its.map(i=>i.asking||0))}${row('전세 호가',askJVals,its.map(i=>i.asking_jeonse||0))}
+      ${sec('🏠 갭 분석')}${row('갭(최저-전세)',gVals,gRaw,false)}${row('평당 최저가',ppVals,ppRaw,false)}
+      ${sec('📅 일정')}${row('D-Day',ddVals,ddRaw)}
+      <tr><td class="lbl">메모</td>${its.map(i=>`<td class="cmp-note-td">${i.note||'-'}</td>`).join('')}</tr>
+    </tbody>
+  </table></div>`;
+
+  const criteria=[
+    {label:'시세상승여력',vals:its.map(i=>i.market&&i.appraise?Math.min(100,Math.round(i.market/i.appraise*100-80)):0)},
+    {label:'전세가율',vals:its.map(i=>i.market&&i.jeonse?Math.min(100,Math.round(i.jeonse/i.market*100)):0)},
+    {label:'갭투자효율',vals:its.map(i=>i.jeonse&&i.minbid?Math.min(100,Math.round(i.jeonse/i.minbid*100)):0)},
+    {label:'평당가경쟁력',vals:its.map(i=>i.minbid&&i.area?Math.min(100,Math.round((5000-i.minbid/i.area)/5000*100)):0)},
+    {label:'일정여유',vals:its.map(i=>{const d=dday(i.saledate);return d&&d>0?Math.min(100,Math.round(d/60*100)):d===0?10:0;})},
+  ];
+  const barsHtml=criteria.map(c=>`<div class="bar-row">
+    <div class="bar-lbl">${c.label}</div>
+    <div class="bar-tracks">${c.vals.map((v,i)=>`<div class="bar-track">
+      <div class="bar-fill" style="width:${v}%;background:${cols[i]}"></div>
+      <span class="bar-val">${v}점</span>
+    </div>`).join('')}</div>
+  </div>`).join('');
+
+  return `<div class="rank-row" style="grid-template-columns:repeat(${n},1fr)">${rankCards}</div>
+    ${table}
+    <div class="chart-section"><div class="chart-title">📈 항목별 점수 (막대: ${sc.map((_,i)=>['1위','2위','3위','4위','5위'][i]).join(' → ')})</div>${barsHtml}</div>
+    <div style="margin-top:16px;padding:12px 14px;background:var(--surface);border-radius:12px;font-size:11px;color:var(--text2);line-height:1.7;">
+      ℹ️ 종합점수: 시세상승여력(30) + 갭투자효율(30) + 평당가경쟁력(30) + 일정여유(10) &nbsp;|&nbsp; ↑ 초록=최고, 빨강=최저
+    </div>`;
+}
+function closeCmp(){ document.getElementById('cmpOverlay').classList.remove('show'); }
+
+// ── Print ──
+function printFromHeader(){
+  if(selIds.size>=2){ printReport(); }
+  else { showToast('카드 체크박스로 2~5개 선택 후 프린트하세요'); }
+}
+function printReport(){
+  if(selIds.size<2){ showToast('2개 이상 선택해주세요'); return; }
+  const sc=items.filter(i=>selIds.has(i.id)).map(it=>({it,score:scoreItem(it)})).sort((a,b)=>b.score-a.score);
+  const n=sc.length, its=sc.map(s=>s.it);
+  const cols=['#f0b429','#0071E3','#AF52DE','#34C759','#FF3B30'];
+  const rankBg=['#fffbf0','#f0f7ff','#f5f0ff','#f0fff8','#fff0f0'];
+  const now=new Date().toLocaleDateString('ko-KR');
+
+  function bestIdx(vals,h=true){const ns=vals.map(v=>parseFloat(v)||0);return h?ns.indexOf(Math.max(...ns)):ns.indexOf(Math.min(...ns));}
+  function worstIdx(vals,h=true){const ns=vals.map(v=>parseFloat(v)||0);return h?ns.indexOf(Math.min(...ns)):ns.indexOf(Math.max(...ns));}
+  function prow(lbl,vals,raw,h=true){const rv=raw||vals;const bi=bestIdx(rv,h),wi=worstIdx(rv,h);
+    return `<tr><td class="lbl">${lbl}</td>${vals.map((v,i)=>`<td class="${bi===wi?'':i===bi?'best':i===wi?'worst':''}">${v}</td>`).join('')}</tr>`;}
+  function psec(lbl){return `<tr class="sec"><td colspan="${n+1}">${lbl}</td></tr>`;}
+
+  const appV=its.map(i=>fmt(i.appraise)),appR=its.map(i=>i.appraise||0);
+  const minV=its.map(i=>fmt(i.minbid)),minR=its.map(i=>i.minbid||0);
+  const rateV=its.map(i=>i.appraise?(i.minbid/i.appraise*100).toFixed(1)+'%':'-'),rateR=its.map(i=>i.appraise?i.minbid/i.appraise*100:0);
+  const mktV=its.map(i=>fmt(i.market)),mktR=its.map(i=>i.market||0);
+  const jV=its.map(i=>fmt(i.jeonse)),jR=its.map(i=>i.jeonse||0);
+  const jpV=its.map(i=>i.market&&i.jeonse?(i.jeonse/i.market*100).toFixed(1)+'%':'-'),jpR=its.map(i=>i.market&&i.jeonse?i.jeonse/i.market*100:0);
+  const askV=its.map(i=>fmt(i.asking));
+  const askJV=its.map(i=>fmt(i.asking_jeonse));
+  const gV=its.map(i=>(i.minbid&&i.jeonse)?fmt(i.minbid-i.jeonse):'-'),gR=its.map(i=>(i.minbid&&i.jeonse)?i.minbid-i.jeonse:99999999);
+  const ppV=its.map(i=>(i.minbid&&i.area)?(Math.round(i.minbid/i.area/10)*10+'만/평'):'-'),ppR=its.map(i=>(i.minbid&&i.area)?i.minbid/i.area:0);
+  const ddV=its.map(i=>{const d=dday(i.saledate);return d===null?'-':d<0?'완료':d===0?'D-Day':`D-${d}`;});
+  const ddR=its.map(i=>{const d=dday(i.saledate);return d&&d>0?d:d===0?0:-999;});
+
+  const criteria=[
+    {label:'시세상승여력',vals:its.map(i=>i.market&&i.appraise?Math.min(100,Math.round(i.market/i.appraise*100-80)):0)},
+    {label:'전세가율',vals:its.map(i=>i.market&&i.jeonse?Math.min(100,Math.round(i.jeonse/i.market*100)):0)},
+    {label:'갭투자효율',vals:its.map(i=>i.jeonse&&i.minbid?Math.min(100,Math.round(i.jeonse/i.minbid*100)):0)},
+    {label:'평당가경쟁력',vals:its.map(i=>i.minbid&&i.area?Math.min(100,Math.round((5000-i.minbid/i.area)/5000*100)):0)},
+    {label:'일정여유',vals:its.map(i=>{const d=dday(i.saledate);return d&&d>0?Math.min(100,Math.round(d/60*100)):d===0?10:0;})},
+  ];
+
+  const html=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+<title>경매 비교 분석 리포트 ${now}</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,'Noto Sans KR',sans-serif;color:#1D1D1F;background:#fff;padding:24px 28px;font-size:12px;-webkit-font-smoothing:antialiased;}
+h1{font-size:20px;font-weight:800;letter-spacing:-.5px;margin-bottom:4px;}
+.sub{font-size:11px;color:#6E6E73;margin-bottom:20px;}
+.rank-row{display:grid;grid-template-columns:${Array(n).fill('1fr').join(' ')};gap:10px;margin-bottom:20px;}
+.rank-card{border-radius:12px;padding:14px;text-align:center;border:1.5px solid #ddd;}
+.rank-emoji{font-size:20px;}
+.rank-name{font-size:12px;font-weight:700;margin-top:5px;line-height:1.3;}
+.rank-score-lbl{font-size:10px;color:#6E6E73;margin-top:4px;}
+.rank-score{font-size:22px;font-weight:900;letter-spacing:-.5px;}
+table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:11px;}
+th{background:#F2F2F7;padding:8px 10px;border:1px solid #E5E5EA;font-weight:700;text-align:center;}
+th.lbl{text-align:left;}
+td{padding:7px 10px;border:1px solid #E5E5EA;text-align:center;}
+td.lbl{text-align:left;font-weight:600;background:#FAFAFA;color:#6E6E73;}
+tr.sec td{background:#F2F2F7;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.3px;color:#555;}
+.best{color:#34C759;font-weight:700;}
+.worst{color:#FF3B30;}
+.note-td{font-size:10px;text-align:left;color:#6E6E73;line-height:1.5;max-width:160px;word-break:keep-all;}
+.bar-section{margin:14px 0;page-break-inside:avoid;}
+.bar-title{font-size:12px;font-weight:700;margin-bottom:8px;}
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.bar-lbl{font-size:10px;width:90px;text-align:right;color:#6E6E73;}
+.item-bars{flex:1;display:flex;flex-direction:column;gap:2px;}
+.ibar{display:flex;align-items:center;gap:6px;}
+.ibar-rank{font-size:9px;color:#AEAEB2;width:22px;text-align:right;}
+.track{flex:1;height:8px;background:#E5E5EA;border-radius:4px;overflow:hidden;}
+.fill{height:100%;border-radius:4px;}
+.bval{font-size:9px;color:#6E6E73;}
+footer{margin-top:20px;padding-top:10px;border-top:1px solid #E5E5EA;font-size:9px;color:#AEAEB2;text-align:center;}
+@media print{body{padding:8px 12px;}@page{size:A4;margin:10mm;}}
+</style></head><body>
+<h1>🏛 경매 비교 분석 리포트</h1>
+<p class="sub">생성일: ${now} · 비교 물건 ${n}개 · 참고용 자료이며 현장 실사를 병행하세요.</p>
+<div class="rank-row">${sc.map(({it,score},i)=>`<div class="rank-card" style="border-color:${cols[i]};background:${rankBg[i]}">
+  <div class="rank-emoji">${['🥇','🥈','🥉','4위','5위'][i]}</div>
+  <div class="rank-name">${it.name}</div>
+  <div class="rank-score-lbl">종합점수</div>
+  <div class="rank-score" style="color:${cols[i]}">${score}</div>
+</div>`).join('')}</div>
+<table>
+  <thead><tr><th class="lbl">항목</th>${its.map((it,i)=>`<th style="color:${cols[i]}">${it.name.length>12?it.name.slice(0,12)+'…':it.name}</th>`).join('')}</tr></thead>
+  <tbody>
+    ${psec('📌 입찰')}${prow('감정가',appV,appR)}${prow('최저가',minV,minR,false)}${prow('최저가율',rateV,rateR,false)}
+    ${psec('💰 시세')}${prow('매매 실거래가',mktV,mktR)}${prow('전세 실거래가',jV,jR)}${prow('전세가율',jpV,jpR)}${prow('매매 호가',askV,its.map(i=>i.asking||0))}${prow('전세 호가',askJV,its.map(i=>i.asking_jeonse||0))}
+    ${psec('🏠 갭 분석')}${prow('갭(최저-전세)',gV,gR,false)}${prow('평당 최저가',ppV,ppR,false)}
+    ${psec('📅 일정')}${prow('D-Day',ddV,ddR)}
+    <tr><td class="lbl">소재지</td>${its.map(i=>`<td class="note-td">${i.addr||'-'}</td>`).join('')}</tr>
+    <tr><td class="lbl">메모</td>${its.map(i=>`<td class="note-td">${i.note||'-'}</td>`).join('')}</tr>
+  </tbody>
+</table>
+<div class="bar-section"><div class="bar-title">📈 항목별 점수</div>
+${criteria.map(c=>`<div class="bar-row"><div class="bar-lbl">${c.label}</div>
+  <div class="item-bars">${c.vals.map((v,i)=>`<div class="ibar">
+    <span class="ibar-rank">${['1위','2위','3위','4위','5위'][i]}</span>
+    <div class="track"><div class="fill" style="width:${v}%;background:${cols[i]}"></div></div>
+    <span class="bval">${v}점</span>
+  </div>`).join('')}</div></div>`).join('')}
+</div>
+<footer>경매분석 모음툴 · 종합점수: 시세상승여력(30)+갭투자효율(30)+평당가경쟁력(30)+일정여유(10) · ↑초록=최고, 빨강=최저</footer>
+</body></html>`;
+
+  const w=window.open('','_blank','width=900,height=800');
+  w.document.write(html); w.document.close();
+  w.onload=()=>setTimeout(()=>w.print(),500);
+}
+
+// ── File upload ──
+async function handleFiles(e,id){ await uploadFiles(Array.from(e.target.files),id); e.target.value=''; }
+function onDragOver(e){ e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function onDragLeave(e){ e.currentTarget.classList.remove('drag-over'); }
+async function onDrop(e,id){ e.preventDefault(); e.currentTarget.classList.remove('drag-over'); await uploadFiles(Array.from(e.dataTransfer.files).filter(f=>f.type.startsWith('image/')||f.type==='application/pdf'),id); }
+async function uploadFiles(files,id){
+  if(!files.length) return;
+  const item=items.find(i=>i.id===id); if(!item) return;
+  if(!item.files) item.files=[];
+  const prog=document.getElementById('prog_'+id);
+  for(let i=0;i<files.length;i++){
+    const f=files[i];
+    if(prog) prog.textContent=`⏳ ${i+1}/${files.length} ${f.name}`;
+    const fid='f'+Date.now()+Math.random().toString(36).slice(2,5);
+    try{ await dbPut(fid,f,f.name,f.type,f.size); item.files.push({id:fid,name:f.name,type:f.type,size:f.size}); }catch(err){ showToast('저장 실패: '+f.name); }
+  }
+  if(prog){ prog.textContent=`✓ ${files.length}개 저장`; setTimeout(()=>{if(prog)prog.textContent='';},2000); }
+  save(); render();
+}
+async function delFile(e,itemId,fid){ e.stopPropagation(); if(!confirm('파일을 삭제할까요?')) return;
+  const item=items.find(i=>i.id===itemId); if(!item) return;
+  item.files=(item.files||[]).filter(f=>f.id!==fid);
+  try{ await dbDel(fid); }catch{} save(); render();
+}
+
+// ── Viewer ──
+async function openViewer(itemId,startFid){
+  const item=items.find(i=>i.id===itemId); if(!item?.files?.length) return;
+  vFiles=item.files; vIdx=vFiles.findIndex(f=>f.id===startFid); if(vIdx<0)vIdx=0;
+  document.getElementById('viewerOverlay').classList.add('show');
+  buildStrip(); await showVFile();
+}
+function buildStrip(){
+  const strip=document.getElementById('vStrip');
+  strip.innerHTML=vFiles.map((f,i)=>{
+    const inner=f.type.startsWith('image/')?`<img id="si_${f.id}" src="" alt="">`:'<span style="font-size:18px">📄</span>';
+    return `<div class="strip-thumb${i===vIdx?' active':''}" id="st_${f.id}" onclick="jumpV(${i})">${inner}</div>`;
+  }).join('');
+  vFiles.forEach(async f=>{ if(!f.type.startsWith('image/')) return; try{const r=await dbGet(f.id);if(r){const el=document.getElementById('si_'+f.id);if(el)el.src=URL.createObjectURL(r.blob);}}catch{}; });
+}
+async function showVFile(){
+  const f=vFiles[vIdx];
+  document.getElementById('vFilename').textContent=f.name;
+  document.getElementById('vMeta').textContent=`${fmtSz(f.size)} · ${f.type}`;
+  document.getElementById('vCounter').textContent=`${vIdx+1} / ${vFiles.length}`;
+  document.getElementById('vPrev').disabled=vIdx===0;
+  document.getElementById('vNext').disabled=vIdx===vFiles.length-1;
+  document.querySelectorAll('.strip-thumb').forEach(el=>el.classList.remove('active'));
+  const st=document.getElementById('st_'+f.id); if(st){st.classList.add('active');st.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});}
+  const content=document.getElementById('vContent');
+  content.innerHTML='<div style="color:rgba(255,255,255,.4);font-size:14px">불러오는 중…</div>';
+  try{
+    const r=await dbGet(f.id); if(!r){content.innerHTML='<div style="color:#FF3B30">파일 없음</div>';return;}
+    const url=URL.createObjectURL(r.blob);
+    content.innerHTML=f.type.startsWith('image/')?`<img class="viewer-img" src="${url}" alt="${f.name}">`:`<iframe class="viewer-pdf" src="${url}"></iframe>`;
+  }catch(err){content.innerHTML=`<div style="color:#FF3B30">오류: ${err.message}</div>`;}
+}
+async function viewNav(dir){ const n=vIdx+dir; if(n<0||n>=vFiles.length)return; vIdx=n; await showVFile(); }
+async function jumpV(i){ vIdx=i; await showVFile(); }
+async function dlCurrent(){
+  const f=vFiles[vIdx]; try{const r=await dbGet(f.id);if(!r)return;const url=URL.createObjectURL(r.blob);const a=document.createElement('a');a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{}
+}
+function closeViewer(){ document.getElementById('viewerOverlay').classList.remove('show'); document.getElementById('vContent').innerHTML=''; document.getElementById('vStrip').innerHTML=''; vFiles=[];vIdx=0; }
+document.addEventListener('keydown',e=>{
+  if(!document.getElementById('viewerOverlay').classList.contains('show')) return;
+  if(e.key==='ArrowLeft')viewNav(-1); if(e.key==='ArrowRight')viewNav(1); if(e.key==='Escape')closeViewer();
+});
+
+// ── CRUD ──
+function openModal(){ editId=null; document.getElementById('modalTitle').textContent='물건 추가'; clearForm(); document.getElementById('modalOverlay').classList.add('show'); }
+function editItem(id){
+  editId=id; const it=items.find(i=>i.id===id); if(!it) return;
+  document.getElementById('modalTitle').textContent='물건 수정';
+  document.getElementById('f_name').value=it.name||'';
+  document.getElementById('f_addr').value=it.addr||'';
+  document.getElementById('f_case').value=it.caseNo||'';
+  document.getElementById('f_type').value=it.type||'apt';
+  document.getElementById('f_appraise').value=it.appraise||'';
+  document.getElementById('f_minbid').value=it.minbid||'';
+  document.getElementById('f_deposit').value=it.deposit||'';
+  document.getElementById('f_saledate').value=it.saledate||'';
+  document.getElementById('f_market').value=it.market||'';
+  document.getElementById('f_jeonse').value=it.jeonse||'';
+  document.getElementById('f_asking').value=it.asking||'';
+  document.getElementById('f_asking_jeonse').value=it.asking_jeonse||'';
+  document.getElementById('f_area').value=it.area||'';
+  const lk=it.links||{};
+  document.getElementById('f_link_auction').value=lk.auction||'';
+  document.getElementById('f_link_map').value=lk.map||'';
+  document.getElementById('f_link_trade').value=lk.trade||'';
+  document.getElementById('f_link_naver').value=lk.naver||'';
+  document.getElementById('f_link_hogaeng').value=lk.hogaeng||'';
+  document.getElementById('f_note').value=it.note||'';
+  document.getElementById('modalOverlay').classList.add('show');
+}
+function clearForm(){
+  ['f_name','f_addr','f_case','f_appraise','f_minbid','f_deposit','f_saledate','f_market','f_jeonse','f_asking','f_asking_jeonse','f_area','f_link_auction','f_link_map','f_link_trade','f_link_naver','f_link_hogaeng','f_note'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f_type').value='apt';
+}
+function saveItem(){
+  const name=document.getElementById('f_name').value.trim();
+  if(!name){showToast('물건명을 입력해주세요');return;}
+  const data={name,addr:document.getElementById('f_addr').value.trim(),caseNo:document.getElementById('f_case').value.trim(),type:document.getElementById('f_type').value,appraise:+document.getElementById('f_appraise').value||0,minbid:+document.getElementById('f_minbid').value||0,deposit:+document.getElementById('f_deposit').value||0,saledate:document.getElementById('f_saledate').value,market:+document.getElementById('f_market').value||0,jeonse:+document.getElementById('f_jeonse').value||0,asking:+document.getElementById('f_asking').value||0,asking_jeonse:+document.getElementById('f_asking_jeonse').value||0,area:+document.getElementById('f_area').value||0,note:document.getElementById('f_note').value.trim(),
+    links:{auction:document.getElementById('f_link_auction').value.trim(),map:document.getElementById('f_link_map').value.trim(),trade:document.getElementById('f_link_trade').value.trim(),naver:document.getElementById('f_link_naver').value.trim(),hogaeng:document.getElementById('f_link_hogaeng').value.trim()}};
+  if(editId!==null){const idx=items.findIndex(i=>i.id===editId);items[idx]={...items[idx],...data}; save(); fbSave(items[idx]);}
+  else{data.id=Date.now();data.files=[];items.push(data); save(); fbSave(data);}
+  closeModal(); render(); showToast('저장됐습니다');
+}
+async function delItem(id){
+  if(!confirm('이 물건을 삭제할까요?')) return;
+  const it=items.find(i=>i.id===id);
+  if(it?.files)for(const f of it.files){try{await dbDel(f.id);}catch{}}
+  items=items.filter(i=>i.id!==id); selIds.delete(id);
+  save(); fbDelete(id); render();
+}
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('show'); }
+
+// ══ Firebase ═══════════════════════════════════
+const FB_CONFIG = {
+  apiKey: "AIzaSyDEf2-gYwdc5cYtIjwtp9YBMNhYjOO2L3E",
+  authDomain: "gyuing-db73a.firebaseapp.com",
+  projectId: "gyuing-db73a",
+  storageBucket: "gyuing-db73a.firebasestorage.app",
+  messagingSenderId: "874545368964",
+  appId: "1:874545368964:web:398aeaa3d0f5d8db87d7d1",
+  measurementId: "G-WYN83R6KPQ"
+};
+const FB_COL = 'auction_items';
+let fbApp=null, fbDb=null, fbUnsub=null;
+
+function setSyncUI(state, label){
+  const dot=document.getElementById('syncDot');
+  const lbl=document.getElementById('syncLabel');
+  const dotM=document.getElementById('syncDotModal');
+  const txtM=document.getElementById('fbModalStatusText');
+  dot.className='sync-dot '+state;
+  lbl.textContent=label;
+  if(dotM) dotM.className='sync-dot '+state;
+  if(txtM) txtM.textContent=label;
+}
+
+// Firebase setup modal — no longer needed for config, kept for status/disconnect only
+function openFbModal(){
+  document.getElementById('fbOverlay').classList.add('show');
+}
+function closeFbModal(){ document.getElementById('fbOverlay').classList.remove('show'); }
+
+function startListen(){
+  if(fbUnsub){fbUnsub();fbUnsub=null;}
+  setSyncUI('connecting','동기화 중…');
+  fbUnsub=fbDb.collection(FB_COL).orderBy('_ts','asc').onSnapshot(snap=>{
+    if(!snap.empty){
+      items=snap.docs.map(d=>{
+        const r=d.data();
+        const local=items.find(i=>String(i.id)===String(r.id));
+        return {...r, files:local?.files||r.files||[], links:r.links||{auction:'',map:'',trade:'',naver:'',hogaeng:''}};
+      });
+      localStorage.setItem('auc3',JSON.stringify(items));
+    }
+    setSyncUI('connected','동기화됨');
+    render();
+  }, err=>{
+    setSyncUI('disconnected','동기화 오류');
+    console.error('FB listen error:',err);
+  });
+}
+
+async function fbSave(item){
+  if(!fbDb) return;
+  try{
+    const data={...item};
+    delete data._docId;
+    data._ts=firebase.firestore.FieldValue.serverTimestamp();
+    data.files=(item.files||[]).map(({id,name,type,size})=>({id,name,type,size}));
+    await fbDb.collection(FB_COL).doc(String(item.id)).set(data);
+  }catch(e){ console.error('fbSave',e); }
+}
+
+async function fbDelete(id){
+  if(!fbDb) return;
+  try{ await fbDb.collection(FB_COL).doc(String(id)).delete(); }catch(e){ console.error('fbDelete',e); }
+}
+
+function save(){
+  localStorage.setItem('auc3',JSON.stringify(items));
+}
+
+// ══ Boot ══════════════════════════════════════
+initDB().then(()=>{
+  loadItems(); render();
+  try{
+    fbApp=firebase.initializeApp(FB_CONFIG,'auction-main');
+    fbDb=firebase.firestore(fbApp);
+    setSyncUI('connecting','연결 중…');
+    startListen();
+  }catch(e){ console.warn('Firebase init fail:',e); setSyncUI('disconnected','Firebase 오류'); }
+}).catch(e=>alert('초기화 오류: '+e));
+</script>
+</body>
+</html>
